@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"content="width=device,initial-scale=1.0">
+        <title>Weather  App</title>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <link rel="stylesheet" href="styles.css">
+        <div class="weather-app">
+            <div class="header">
+                <h1><i class="fas fa-sun"></i> Weather</h1>
+                <p>7-day forecast with your current location</p>
+            </div>
+            <div class="current-weather">
+                <div class="location">
+                    <i class="fas fa-location-dot"></i>
+                    <h2 id="city">Loading...</h2>
+                </div>
+                <div class="weather-icon">
+                    <div class="spinner" id="weather-spinner"></div>
+                    <i class="fas fa-question" id="weather-icon" style="display: none;"></i>
+                </div>
+                
+                <div class="temperature">
+                    <span id="temp">--</span>°
+                </div>
+                
+                <div class="description" id="description">Fetching weather data...</div>
+                
+                <div class="details">
+                    <div class="detail">
+                        <i class="fas fa-wind"></i>
+                        <span class="value" id="wind">-- mph</span>
+                        <span class="label">Wind</span>
+                    </div>
+                    
+                    <div class="detail">
+                        <i class="fas fa-tint"></i>
+                        <span class="value" id="humidity">--%</span>
+                        <span class="label">Humidity</span>
+                    </div>
+                    
+                    <div class="detail">
+                        <i class="fas fa-temperature-high"></i>
+                        <span class="value" id="feels-like">--°</span>
+                        <span class="label">Feels Like</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="forecast">
+                <h3>7-DAY FORECAST</h3>
+                <div id="forecast-loading" class="spinner" style="margin: 20px auto;"></div>
+                <ul class="forecast-list" id="forecast-list" style="display: none;">
+                </ul>
+            </div>
+            
+            <div class="search">
+                <input type="text" id="city-input" placeholder="Search for a city...">
+                <button id="search-btn"><i class="fas fa-search"></i></button>
+            </div>
+            
+            <div class="error-message" id="error-message" style="display: none;"></div>
+            <div class="footer">
+                <p>Using OpenWeatherMap for accurate weather data</p>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const cityElement = document.getElementById('city');
+                const tempElement = document.getElementById('temp');
+                const descriptionElement = document.getElementById('description');
+                const windElement = document.getElementById('wind');
+                const humidityElement = document.getElementById('humidity');
+                const feelsLikeElement = document.getElementById('feels-like');
+                const cityInput = document.getElementById('city-input');
+                const searchBtn = document.getElementById('search-btn');
+                const weatherIcon = document.getElementById('weather-icon');
+                const weatherSpinner = document.getElementById('weather-spinner');
+                const forecastList = document.getElementById('forecast-list');
+                const forecastLoading = document.getElementById('forecast-loading');
+                const errorMessage = document.getElementById('error-message');
+                
+                const apiKey = 'a4b0214ba0e04ad0050f7026eaf407b4'; 
+                const baseUrl = 'https://api.openweathermap.org/data/2.5';
+
+                const iconMap = {
+                    '01d': 'fas fa-sun sunny',
+                    '01n': 'fas fa-moon',
+                    '02d': 'fas fa-cloud-sun',
+                    '02n': 'fas fa-cloud-moon',
+                    '03d': 'fas fa-cloud',
+                    '03n': 'fas fa-cloud',
+                    '04d': 'fas fa-cloud',
+                    '04n': 'fas fa-cloud',
+                    '09d': 'fas fa-cloud-showers-heavy',
+                    '09n': 'fas fa-cloud-showers-heavy',
+                    '10d': 'fas fa-cloud-sun-rain',
+                    '10n': 'fas fa-cloud-moon-rain',
+                    '11d': 'fas fa-bolt',
+                    '11n': 'fas fa-bolt',
+                    '13d': 'fas fa-snowflake',
+                    '13n': 'fas fa-snowflake',
+                    '50d': 'fas fa-smog',
+                    '50n': 'fas fa-smog'
+                };
+                function showError(message) {
+                    errorMessage.textContent = message;
+                    errorMessage.style.display = 'block';
+                    setTimeout(() => {
+                        errorMessage.style.display = 'none';
+                    }, 5000);
+                }
+                function getWeatherIcon(iconCode) {
+                    return iconMap[iconCode] || 'fas fa-cloud';
+                }
+                function kelvinToFahrenheit(kelvin) {
+                    return Math.round((kelvin - 273.15) * 9/5 + 32);
+                }
+                function msToMph(ms) {
+                    return Math.round(ms * 2.237);
+                }
+                function getDayName(timestamp) {
+                    const date = new Date(timestamp * 1000);
+                    const today = new Date();
+                    const tomorrow = new Date(today);
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    
+                    if (date.toDateString() === today.toDateString()) return 'Today';
+                    if (date.toDateString() === tomorrow.toDateString()) return 'Tomorrow';
+                    
+                    return date.toLocaleDateString('en-US', { weekday: 'long' });
+                }
+                function updateWeatherUI(data) {
+                    cityElement.textContent = `${data.name}, ${data.sys.country}`;
+                    tempElement.textContent = kelvinToFahrenheit(data.main.temp);
+                    descriptionElement.textContent = data.weather[0].description;
+                    windElement.textContent = `${msToMph(data.wind.speed)} mph`;
+                    humidityElement.textContent = `${data.main.humidity}%`;
+                    feelsLikeElement.textContent = `${kelvinToFahrenheit(data.main.feels_like)}°`;
+                    const iconClass = getWeatherIcon(data.weather[0].icon);
+                    weatherIcon.className = iconClass;
+                    weatherSpinner.style.display = 'none';
+                    weatherIcon.style.display = 'block';
+                }
+                function updateForecastUI(forecastData) {
+                    forecastLoading.style.display = 'none';
+                    forecastList.innerHTML = '';
+                    const dailyForecasts = {};
+                    forecastData.list.forEach(item => {
+                        const date = new Date(item.dt * 1000);
+                        const dateKey = date.toDateString();
+                        
+                        if (!dailyForecasts[dateKey]) {
+                            dailyForecasts[dateKey] = {
+                                min: item.main.temp_min,
+                                max: item.main.temp_max,
+                                icon: item.weather[0].icon,
+                                description: item.weather[0].description
+                            };
+                        } else {
+                            if (item.main.temp_min < dailyForecasts[dateKey].min) {
+                                dailyForecasts[dateKey].min = item.main.temp_min;
+                            }
+                            if (item.main.temp_max > dailyForecasts[dateKey].max) {
+                                dailyForecasts[dateKey].max = item.main.temp_max;
+                            }
+                        }
+                    });
+                    const today = new Date().toDateString();
+                    let count = 0;
+                    
+                    for (const dateKey in dailyForecasts) {
+                        if (dateKey !== today && count < 7) {
+                            const forecast = dailyForecasts[dateKey];
+                            const date = new Date(dateKey);
+                            const dayName = getDayName(date.getTime() / 1000);
+                            const iconClass = getWeatherIcon(forecast.icon);
+                            
+                            const li = document.createElement('li');
+                            li.className = 'forecast-item';
+                            li.innerHTML = `
+                                <span class="day">${dayName}</span>
+                                <div class="forecast-temp">
+                                    <i class="${iconClass} forecast-icon"></i>
+                                    <div class="high-low">
+                                        <span class="high">${kelvinToFahrenheit(forecast.max)}°</span>
+                                        <span class="low">${kelvinToFahrenheit(forecast.min)}°</span>
+                                    </div>
+                                </div>
+                            `;
+                            
+                            forecastList.appendChild(li);
+                            count++;
+                        }
+                    }
+                    
+                    forecastList.style.display = 'block';
+                }
+                
+               
+                async function fetchWeatherData(city) {
+                    try {
+                        weatherSpinner.style.display = 'block';
+                        weatherIcon.style.display = 'none';
+                        tempElement.textContent = '--';
+                        descriptionElement.textContent = 'Loading...';
+                        forecastLoading.style.display = 'block';
+                        forecastList.style.display = 'none';
+                        errorMessage.style.display = 'none';
+                        const currentResponse = await fetch(
+                            `${baseUrl}/weather?q=${encodeURIComponent(city)}&appid=${apiKey}`
+                        );
+                        
+                        if (!currentResponse.ok) {
+                            throw new Error('City not found. Please try again.');
+                        }
+                        
+                        const currentData = await currentResponse.json();
+                        const forecastResponse = await fetch(
+                            `${baseUrl}/forecast?q=${encodeURIComponent(city)}&appid=${apiKey}`
+                        );
+                        
+                        if (!forecastResponse.ok) {
+                            throw new Error('Could not fetch forecast data.');
+                        }
+                        
+                        const forecastData = await forecastResponse.json();
+                        updateWeatherUI(currentData);
+                        updateForecastUI(forecastData);
+                        
+                    } catch (error) {
+                        showError(error.message);
+                        weatherSpinner.style.display = 'none';
+                        forecastLoading.style.display = 'none';
+                    }
+                }
+                function getLocation() {
+                    if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                            async position => {
+                                try {
+                                    weatherSpinner.style.display = 'block';
+                                    weatherIcon.style.display = 'none';
+                                    cityElement.textContent = "Your Location";
+                                    tempElement.textContent = '--';
+                                    descriptionElement.textContent = 'Detecting location...';
+                                    forecastLoading.style.display = 'block';
+                                    forecastList.style.display = 'none';
+                                    const { latitude, longitude } = position.coords;
+                                    const response = await fetch(
+                                        `${baseUrl}/weather?lat=${latitude}&lon=${longitude}&appid=${apiKey}`
+                                    );
+                                    
+                                    if (!response.ok) {
+                                        throw new Error('Location detection failed.');
+                                    }
+                                    
+                                    const data = await response.json();
+                                    const forecastResponse = await fetch(
+                                        `${baseUrl}/forecast?lat=${latitude}&lon=${longitude}&appid=${apiKey}`
+                                    );
+                                    
+                                    if (!forecastResponse.ok) {
+                                        throw new Error('Could not fetch forecast data.');
+                                    }
+                                    
+                                    const forecastData = await forecastResponse.json();
+                                    updateWeatherUI(data);
+                                    updateForecastUI(forecastData);
+                                    
+                                } catch (error) {
+                                    showError(error.message);
+                                    weatherSpinner.style.display = 'none';
+                                    forecastLoading.style.display = 'none';
+                                    fetchWeatherData('Nairobi');
+                                }
+                            },
+                            error => {
+                                console.log("Location access denied or not available.");
+                                fetchWeatherData('San Francisco');
+                            }
+                        );
+                    } else {
+                        fetchWeatherData('San Francisco');
+                    }
+                }
+                searchBtn.addEventListener('click', () => {
+                    const city = cityInput.value.trim();
+                    if (city) {
+                        fetchWeatherData(city);
+                        cityInput.value = '';
+                    }
+                });
+                cityInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        searchBtn.click();
+                    }
+                });
+                getLocation();
+            });
+        </script>
+    </body>
+    </html>
+    
